@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tốc độ gõ chữ bàn phím</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, Tahoma, Consolas, "Times New Roman", sans-serif;
+            background-color: #1e1e1e;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        /* --- VÙNG THÔNG TIN THỜI GIAN TRÊN CÙNG --- */
+        .timer-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        #timer {
+            font-size: 3.5rem;
+            font-weight: bold;
+            color: #00ffcc;
+            font-variant-numeric: tabular-nums;
+            margin: 0;
+            font-family: Consolas, Monaco, monospace;
+        }
+
+        #best-time-display {
+            font-size: 1.1rem;
+            color: #aaa;
+            margin-top: 5px;
+            font-weight: bold;
+        }
+        #best-time {
+            color: #ffeb3b;
+        }
+
+        .controls {
+            margin-bottom: 30px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button {
+            padding: 10px 15px;
+            font-size: 0.95rem;
+            background-color: #333;
+            color: white;
+            border: 1px solid #555;
+            cursor: pointer;
+            font-weight: bold;
+            font-family: inherit;
+        }
+
+        button:hover {
+            background-color: #444;
+        }
+
+        button.active {
+            background-color: #00ffcc;
+            color: black;
+            border-color: #00ffcc;
+        }
+
+        #btn-impossible.active {
+            background-color: #ff5722;
+            color: white;
+            border-color: #ff5722;
+        }
+        #btn-god.active {
+            background-color: #f44336;
+            color: white;
+            border-color: #f44336;
+            animation: shake 0.2s infinite;
+        }
+
+        .action-zone {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 20px;
+            min-height: 110px; 
+        }
+
+        #stop-btn {
+            padding: 8px 30px;
+            font-size: 1rem;
+            background-color: #d32f2f;
+            border: none;
+            color: white;
+            margin-bottom: 10px;
+            display: none; 
+            font-family: inherit;
+        }
+        #stop-btn.warning {
+            background-color: #ff5722;
+        }
+
+        #start-btn {
+            padding: 12px 40px;
+            font-size: 1.2rem;
+            background-color: #4CAF50;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        #display-word {
+            font-size: 1.8rem;
+            min-height: 120px;
+            text-align: center;
+            word-break: break-all;
+            max-width: 85%;
+            margin-bottom: 30px;
+            color: #ffeb3b;
+            line-height: 1.4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: "Segoe UI", Arial, Tahoma, Consolas, "Times New Roman", sans-serif;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+
+        .countdown-text {
+            font-size: 4.5rem;
+            color: #ff5722;
+            font-weight: bold;
+        }
+
+        #input-box {
+            width: 70%;
+            max-width: 900px;
+            padding: 15px;
+            font-size: 1.8rem;
+            background-color: #2d2d2d;
+            border: 3px solid #555;
+            border-radius: 0px; 
+            color: white;
+            text-align: center;
+            outline: none;
+            font-family: "Segoe UI", Arial, Tahoma, Consolas, "Times New Roman", sans-serif;
+        }
+
+        #input-box:focus {
+            border-color: #00ffcc;
+        }
+        #input-box:focus.god-mode {
+            border-color: #f44336;
+        }
+
+        #submit-btn {
+            margin-top: 15px;
+            padding: 10px 40px;
+            font-size: 1.2rem;
+            background-color: #2196F3;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            font-family: inherit;
+        }
+        #submit-btn:disabled {
+            background-color: #555;
+            cursor: not-allowed;
+        }
+
+        #result-log {
+            margin-top: 25px;
+            font-size: 1.1rem;
+            max-height: 150px;
+            overflow-y: auto;
+            width: 60%;
+            text-align: center;
+            border-top: 1px dashed #444;
+            padding-top: 10px;
+        }
+        
+        .success { color: #4CAF50; font-weight: bold; }
+        .fail { color: #f44336; }
+        .new-record { color: #ffeb3b; font-weight: bold; animation: blink 1s linear infinite; }
+
+        .hidden-gameplay {
+            display: none !important;
+        }
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            100% { transform: translate(-1px, -2px) rotate(-1deg); }
+        }
+        @keyframes blink {
+            50% { opacity: 0.4; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="timer-group">
+        <div id="timer">00:00.00</div>
+        <div id="best-time-display">Nhanh nhất (chế độ này): <span id="best-time">Chưa có</span></div>
+    </div>
+
+    <div class="controls" id="mode-controls">
+        <button onclick="setMode('very_easy')" id="btn-very_easy">Rất Dễ</button>
+        <button onclick="setMode('easy')" id="btn-easy" class="active">Dễ</button>
+        <button onclick="setMode('medium')" id="btn-medium">Trung bình</button>
+        <button onclick="setMode('hard')" id="btn-hard">Khó</button>
+        <button onclick="setMode('impossible')" id="btn-impossible">Bất khả thi</button>
+        <button onclick="setMode('god')" id="btn-god">Khỏi cần nói ☠️</button>
+    </div>
+
+    <div class="action-zone">
+        <button id="stop-btn" onclick="handleStopClick()">DỪNG LẠI</button>
+        <button id="start-btn" onclick="startGame()">BẮT ĐẦU</button>
+    </div>
+
+    <div id="display-word">Bấm "BẮT ĐẦU" để kích hoạt thử thách</div>
+
+    <input type="text" id="input-box" placeholder="Chữ sẽ xuất hiện ở đây..." disabled autocomplete="off">
+    
+    <button id="submit-btn" onclick="stopGame(false)" disabled>OK</button>
+
+    <div id="result-log"></div>
+
+    <script>
+        const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        
+        let currentMode = 'easy';
+        let targetText = "";
+        let timerInterval;
+        let startTime;
+        let gameRunning = false;
+        let isCountingOrFlashing = false; 
+        let stopConfirmState = false; 
+
+        const modes = {
+            very_easy: { label: "Rất Dễ", countMin: 5, countMax: 5, displayTime: 15000 },
+            easy: { label: "Dễ", countMin: 10, countMax: 10, displayTime: 5000 },
+            medium: { label: "Trung bình", countMin: 15, countMax: 26, displayTime: 3000 },
+            hard: { label: "Khó", countMin: 50, countMax: 50, displayTime: 1000 },
+            impossible: { label: "Bất khả thi", countMin: 60, countMax: 219, displayTimeMin: 200, displayTimeMax: 700 },
+            god: { label: "Khỏi cần nói ☠️", countMin: 500, countMax: 500, displayTime: 100 }
+        };
+
+        window.onload = function() {
+            loadBestTime();
+            antiCheatLoop(); 
+        }
+
+        function setMode(mode) {
+            if (gameRunning || isCountingOrFlashing) return;
+            currentMode = mode;
+            document.querySelectorAll('#mode-controls button').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`btn-${mode}`).classList.add('active');
+            
+            const inputBox = document.getElementById('input-box');
+            if (mode === 'god') {
+                inputBox.classList.add('god-mode');
+            } else {
+                inputBox.classList.remove('god-mode');
+            }
+
+            // Chuyển chế độ khác -> Đưa đồng hồ bấm giờ hiện tại quay về 00:00.00
+            document.getElementById('timer').innerText = "00:00.00";
+
+            loadBestTime();
+        }
+
+        function loadBestTime() {
+            const savedBestTime = localStorage.getItem(`bestTime_typing_${currentMode}`);
+            const bestTimeEl = document.getElementById('best-time');
+            if (savedBestTime) {
+                bestTimeEl.textContent = formatTime(parseFloat(savedBestTime));
+            } else {
+                bestTimeEl.textContent = "Chưa có";
+            }
+        }
+
+        function antiCheatLoop() {
+            const savedBestTime = localStorage.getItem(`bestTime_typing_${currentMode}`);
+            const bestTimeEl = document.getElementById('best-time');
+            
+            if (savedBestTime) {
+                const correctText = formatTime(parseFloat(savedBestTime));
+                if (bestTimeEl.textContent !== correctText) {
+                    bestTimeEl.textContent = correctText;
+                }
+            } else {
+                if (bestTimeEl.textContent !== "Chưa có") {
+                    bestTimeEl.textContent = "Chưa có";
+                }
+            }
+            requestAnimationFrame(antiCheatLoop);
+        }
+
+        function updateBestTime(finalTimeMs) {
+            const savedBestTime = localStorage.getItem(`bestTime_typing_${currentMode}`);
+            
+            if (!savedBestTime || finalTimeMs < parseFloat(savedBestTime)) {
+                localStorage.setItem(`bestTime_typing_${currentMode}`, finalTimeMs);
+                document.getElementById('best-time').textContent = formatTime(finalTimeMs);
+                return true; 
+            }
+            return false;
+        }
+
+        function generateRandomText(length) {
+            let result = "";
+            for (let i = 0; i < length; i++) {
+                result += letters.charAt(Math.floor(Math.random() * letters.length));
+            }
+            return result;
+        }
+
+        function getDisplayTime() {
+            if (currentMode === 'impossible') {
+                return Math.floor(Math.random() * (modes.impossible.displayTimeMax - modes.impossible.displayTimeMin + 1)) + modes.impossible.displayTimeMin;
+            }
+            return modes[currentMode].displayTime;
+        }
+
+        function toggleUIElements(hide) {
+            const controls = document.getElementById('mode-controls');
+            const startBtn = document.getElementById('start-btn');
+            const logBox = document.getElementById('result-log');
+            const stopBtn = document.getElementById('stop-btn');
+
+            if (hide) {
+                controls.classList.add('hidden-gameplay');
+                startBtn.classList.add('hidden-gameplay');
+                logBox.classList.add('hidden-gameplay');
+                stopBtn.style.display = 'block'; 
+            } else {
+                controls.classList.remove('hidden-gameplay');
+                startBtn.classList.remove('hidden-gameplay');
+                logBox.classList.remove('hidden-gameplay');
+                stopBtn.style.display = 'none'; 
+            }
+        }
+
+        function startGame() {
+            if (gameRunning || isCountingOrFlashing) return;
+
+            isCountingOrFlashing = true;
+            const config = modes[currentMode];
+            const charCount = Math.floor(Math.random() * (config.countMax - config.countMin + 1)) + config.countMin;
+            targetText = generateRandomText(charCount);
+
+            toggleUIElements(true);
+            resetStopButton();
+
+            document.getElementById('timer').innerText = "00:00.00";
+            document.getElementById('input-box').value = "";
+            document.getElementById('input-box').disabled = true;
+            document.getElementById('submit-btn').disabled = true;
+            
+            runCountdown(3);
+        }
+
+        function runCountdown(number) {
+            if (!isCountingOrFlashing) return; 
+            const displayWordDiv = document.getElementById('display-word');
+            
+            if (number > 0) {
+                displayWordDiv.innerHTML = `<span class="countdown-text">${number}</span>`;
+                setTimeout(() => {
+                    runCountdown(number - 1);
+                }, 1000);
+            } else {
+                showTargetText();
+            }
+        }
+
+        function showTargetText() {
+            if (!isCountingOrFlashing) return;
+            const displayWordDiv = document.getElementById('display-word');
+            displayWordDiv.style.fontSize = currentMode === 'god' ? '0.95rem' : '1.8rem';
+            displayWordDiv.innerText = targetText;
+
+            const flashTime = getDisplayTime();
+
+            setTimeout(() => {
+                if (!isCountingOrFlashing) return;
+                isCountingOrFlashing = false;
+
+                displayWordDiv.innerText = "Mời bạn ghi";
+                displayWordDiv.style.fontSize = '1.8rem';
+                
+                const inputBox = document.getElementById('input-box');
+                inputBox.disabled = false;
+                inputBox.focus();
+                document.getElementById('submit-btn').disabled = false;
+
+                gameRunning = true;
+                startTime = performance.now();
+                timerInterval = requestAnimationFrame(updateTimer);
+
+            }, flashTime);
+        }
+
+        function updateTimer() {
+            if (!gameRunning) return;
+            let currentTime = performance.now() - startTime;
+            document.getElementById('timer').innerText = formatTime(currentTime);
+            timerInterval = requestAnimationFrame(updateTimer);
+        }
+
+        function formatTime(ms) {
+            let minutes = Math.floor(ms / 60000);
+            let seconds = Math.floor((ms % 60000) / 1000);
+            let centiseconds = Math.floor((ms % 1000) / 10);
+            return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${centiseconds.toString().padStart(2, '0')}`;
+        }
+
+        function handleStopClick() {
+            const stopBtn = document.getElementById('stop-btn');
+
+            if (!stopConfirmState) {
+                stopConfirmState = true;
+                stopBtn.innerText = "CHẮC CHẮN?";
+                stopBtn.classList.add('warning');
+            } else {
+                stopGame(true); 
+            }
+        }
+
+        function resetStopButton() {
+            stopConfirmState = false;
+            const stopBtn = document.getElementById('stop-btn');
+            stopBtn.innerText = "DỪNG LẠI";
+            stopBtn.classList.remove('warning');
+        }
+
+        function stopGame(isForcedStop) {
+            gameRunning = false;
+            isCountingOrFlashing = false;
+            cancelAnimationFrame(timerInterval);
+            
+            let logBox = document.getElementById('result-log');
+            let currentLabel = modes[currentMode].label;
+
+            if (isForcedStop) {
+                // Thoát trận hoặc dừng giữa chừng -> Quay thời gian về 00:00.00
+                document.getElementById('timer').innerText = "00:00.00";
+                logBox.innerHTML = `<p class="fail">✗ ĐÃ RỜI TRẬN! Không lưu thời gian. (Chế độ: ${currentLabel})</p>` + logBox.innerHTML;
+            } else {
+                let finalTimeMs = performance.now() - startTime;
+                let finalTimeStr = formatTime(finalTimeMs);
+                let userText = document.getElementById('input-box').value;
+
+                if (userText === targetText) {
+                    // Đúng: Giữ nguyên thời gian hiện tại trên màn hình đồng hồ để xem kết quả
+                    document.getElementById('timer').innerText = finalTimeStr;
+                    
+                    let isNewRecord = updateBestTime(finalTimeMs);
+                    if (isNewRecord) {
+                        logBox.innerHTML = `<p class="success">✓ <span class="new-record">KỶ LỤC MỚI!</span> Thời gian: ${finalTimeStr} (Chế độ: ${currentLabel})</p>` + logBox.innerHTML;
+                    } else {
+                        logBox.innerHTML = `<p class="success">✓ ĐÚNG! Thời gian: ${finalTimeStr} (Chế độ: ${currentLabel})</p>` + logBox.innerHTML;
+                    }
+                } else {
+                    // Sai: Đưa thời gian quay về 00:00.00 luôn
+                    document.getElementById('timer').innerText = "00:00.00";
+                    logBox.innerHTML = `<p class="fail">✗ SAI! Không lưu thời gian. (Chế độ: ${currentLabel})</p>` + logBox.innerHTML;
+                }
+            }
+
+            toggleUIElements(false);
+
+            document.getElementById('input-box').disabled = true;
+            document.getElementById('submit-btn').disabled = true;
+            document.getElementById('display-word').innerText = 'Bấm "BẮT ĐẦU" để tiếp tục';
+            resetStopButton();
+        }
+
+        document.getElementById('input-box').addEventListener('keydown', function(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                stopGame(false);
+            }
+        });
+    </script>
+</body>
+  </html>
+  
